@@ -1,7 +1,7 @@
 /* Edgeswipe on a host that only serves files. The product is one encrypted parcel. After a sign-in this worker opens it and answers every request from inside the browser. */
 const BUILD = "47c8b08937", BASE = new URL(self.registration.scope).pathname.replace(/\/$/, ""), OPEN = /^\/($|index\.html$|login\.(js|css)$|sw\.js$|keys\.json$|data\/|open\/|404\.html$|robots\.txt$|favicon)/;
 self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener("activate", (e) => e.waitUntil(Promise.all([self.clients.claim(), caches.keys().then((l) => Promise.all(l.filter((n) => /^edgeswipe-/.test(n) && n !== `edgeswipe-${BUILD}`).map((n) => caches.delete(n))))])));
 
 /* ---------- what stays in this browser ---------- */
 const store = (mode, fn) => new Promise((ok, no) => { const r = indexedDB.open("edgeswipe", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onerror = () => no(r.error);
@@ -11,7 +11,7 @@ const get = (k) => store("readonly", (s) => s.get(k)), put = (k, v) => store("re
 /* ---------- the parcel ---------- */
 const parcels = {};
 async function part(name, key, zipped = true) {
-  const r = await fetch(`${BASE}/data/${name}`); if (!r.ok) throw new Error(`${name}: ${r.status}`);
+  const at = `${BASE}/data/${name}`, r = (await caches.match(at)) ?? (await fetch(at)); // the sign-in page has often loaded it already if (!r.ok) throw new Error(`${name}: ${r.status}`);
   const b = await r.arrayBuffer(), plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12) }, key, b.slice(12));
   return new Uint8Array(zipped ? await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : plain);
 }

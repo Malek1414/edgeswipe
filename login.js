@@ -9,6 +9,15 @@ async function worker() {
   return (await navigator.serviceWorker.ready).active;
 }
 const ask = (w, m) => new Promise((ok, no) => { const c = new MessageChannel(); c.port1.onmessage = (e) => (e.data.ok ? ok(e.data) : no(new Error(e.data.error))); w.postMessage(m, [c.port2]); });
+/* The parcel is encrypted, so it can already load while somebody types. */
+const load = { got: 0, all: 0, done: null };
+load.done = (async () => {
+  const { build } = await (await fetch("keys.json", { cache: "no-store" })).json(), store = await caches.open(`edgeswipe-${build}`);
+  await Promise.all(["app", "one", "two"].map(async (n) => {
+    const at = `${BASE}data/${n}-${build}.bin`; if (await store.match(at)) return; const r = await fetch(at); if (!r.ok) throw new Error(n); load.all += Number(r.headers.get("content-length")) || 0;
+    const parts = [], from = r.body.getReader(); for (let x; !(x = await from.read()).done; ) { parts.push(x.value); load.got += x.value.length; } await store.put(at, new Response(new Blob(parts)));
+  }));
+})().catch(() => {}); // the worker loads what is missing
 /** The password opens the key, and the key opens the product. A wrong password opens nothing, there is no list to compare with. */
 async function unlock(name, password) {
   const k = await (await fetch("keys.json", { cache: "no-store" })).json(), id = hex(await crypto.subtle.digest("SHA-256", utf(`edgeswipe:${name}`))).slice(0, 16), u = k.users[id] ?? Object.values(k.users)[0];
@@ -20,7 +29,7 @@ form.onsubmit = async (e) => {
   e.preventDefault(); say(""); busy("Checking your password");
   try {
     const name = $("#user").value.trim().toLowerCase(), key = await unlock(name, $("#password").value.trim()); if (!key) { busy(""); say("The username or the password is not right."); $("#password").select(); return; }
-    busy("Opening your workspace. The first time takes a few seconds."); const w = await worker(); await ask(w, { do: "in", name, key }); inside();
+    const tell = () => busy(load.all && load.got < load.all ? `Loading your workspace, ${Math.floor((100 * load.got) / load.all)}%` : "Opening your workspace"), tick = setInterval(tell, 200); tell(); try { await load.done; } finally { clearInterval(tick); } busy("Opening your workspace"); const w = await worker(); await ask(w, { do: "in", name, key }); inside();
   } catch (x) { busy(""); say(x.message || "That did not work. Please load the page again."); }
 };
 (async () => { const r = await navigator.serviceWorker?.getRegistration().catch(() => null); if (!r?.active) return; const w = await worker(); if (new URLSearchParams(location.search).has("out")) { await ask(w, { do: "out" }); history.replaceState(null, "", BASE); return; } const me = await ask(w, { do: "who" }); if (me.name) inside(); })().catch(() => {});
