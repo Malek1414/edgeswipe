@@ -1,5 +1,5 @@
 /* Edgeswipe on a host that only serves files. The product is one encrypted parcel. After a sign-in this worker opens it and answers every request from inside the browser. */
-const BUILD = "47c8b08937", BASE = new URL(self.registration.scope).pathname.replace(/\/$/, ""), OPEN = /^\/($|index\.html$|login\.(js|css)$|sw\.js$|keys\.json$|data\/|open\/|404\.html$|robots\.txt$|favicon)/;
+const BUILD = "1abb3cf33f", BASE = new URL(self.registration.scope).pathname.replace(/\/$/, ""), OPEN = /^\/($|index\.html$|login\.(js|css)$|sw\.js$|keys\.json$|data\/|open\/|404\.html$|robots\.txt$|favicon)/;
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(Promise.all([self.clients.claim(), caches.keys().then((l) => Promise.all(l.filter((n) => /^edgeswipe-/.test(n) && n !== `edgeswipe-${BUILD}`).map((n) => caches.delete(n))))])));
 
