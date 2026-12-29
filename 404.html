@@ -1,0 +1,4 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>Edgeswipe</title></head><body><p>Opening Edgeswipe …</p><script>
+/* An address inside the product, asked for before the worker runs in this browser: go to the sign-in page and come back. */
+const root = "/" + location.pathname.split("/")[1], to = location.pathname.slice(root.length) + location.search + location.hash; if (root === "/edgeswipe") location.replace(root + "/?next=" + encodeURIComponent(to || "/welcome"));
+</script></body></html>
